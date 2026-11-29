@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildHardware } from './hardware.js';
-import { L } from './design.js';
 
 const ACRYLIC = { color: 0xd8f1ff, edge: 0x8fdcff, sel: 0xff9a3c };
 
@@ -49,8 +48,9 @@ export class Viewer {
     sun.position.set(900, 1400, 1300); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -700, right: 700, top: 700, bottom: -700, near: 100, far: 4000 });
-    sun.target.position.set(L.W / 2, L.H / 2, 0);
+    sun.target.position.set(300, 390, 0);
     scene.add(sun, sun.target);
+    this.sun = sun;
 
     this.root = new THREE.Group(); scene.add(this.root);
     this.wall = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2000), new THREE.MeshStandardMaterial({ color: 0xcfc8bc, roughness: 0.95 }));
@@ -65,7 +65,6 @@ export class Viewer {
 
     new ResizeObserver(() => this.resize()).observe(el);
     this.resize();
-    this.view('iso', true);
     const loop = () => { this.controls.update(); r.render(scene, this.camera); requestAnimationFrame(loop); };
     loop();
   }
@@ -99,7 +98,11 @@ export class Viewer {
     const { hardware, mounts } = buildHardware(design);
     this.hardware = hardware; this.mounts = mounts;
     this.root.add(hardware, mounts);
-    this.wall.position.set(L.W / 2, L.H / 2, -design.cfg.tMain - design.cfg.wallGap);
+    const lo = design.lo, first = !this.lo;
+    this.lo = lo;
+    this.wall.position.set(lo.W / 2, lo.H / 2, -design.cfg.tMain - lo.wallGap);
+    this.sun.target.position.set(lo.W / 2, lo.H / 2, 0);
+    if (first) this.view('iso');
     this.setExplode(this.explode);
     this.setVisible(this.vis || { hardware: true, wall: true });
     if (this.selected && !this.parts.has(this.selected)) this.selected = null;
@@ -127,8 +130,9 @@ export class Viewer {
   }
 
   view(name, instant) {
-    const t = new THREE.Vector3(L.W / 2, L.H / 2, 40);
-    const d = 2100;
+    const W = this.lo ? this.lo.W : 600, H = this.lo ? this.lo.H : 780;
+    const t = new THREE.Vector3(W / 2, H / 2, 40);
+    const d = 1350 + Math.max(W, H) * 1.05;
     const pos = {
       front: [t.x, t.y, d],
       side: [-d * 0.85, t.y + 60, 260],

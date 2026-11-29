@@ -1,5 +1,5 @@
-import { build, DEFAULTS, L, rwDepth } from './design.js';
-import { MB_FORMS, RADS } from './spec.js';
+import { build, DEFAULTS, K, rwDepth } from './design.js';
+import { MB_FORMS } from './spec.js';
 import { Viewer } from './viewer.js';
 import { holeRows, partDrawingSVG } from './drawing.js';
 import { partDXF, partSVG, allDXF, allSVG, bomCSV, download } from './export.js';
@@ -39,6 +39,11 @@ function syncControls() {
     else el.value = String(design.cfg[k]);
   }
   for (const o of $$('output[data-for]')) o.textContent = design.cfg[o.dataset.for] + ' mm';
+  const hollow = design.cfg.mount === 'hollow';
+  for (const k of ['wallGap', 'wallHoleD']) $(`select[data-key=${k}]`).disabled = hollow;
+  $('#mountHint').textContent = hollow
+    ? 'Rangka besi hollow 20 × 40 di belakang plat, jarak ke dinding 40 mm. Plat dibaut ke rangka pakai rivnut M5.'
+    : 'Plat ditahan paku reklame (standoff akrilik) langsung ke tembok.';
 }
 
 $('#views').addEventListener('click', (e) => {
@@ -47,6 +52,7 @@ $('#views').addEventListener('click', (e) => {
   viewer.view(b.value);
 });
 $('#views button').classList.add('on');
+const currentView = () => ($('#views button.on') || {}).value || 'iso';
 $('#explode').addEventListener('input', (e) => viewer.setExplode(Number(e.target.value)));
 $('#showHw').addEventListener('change', (e) => viewer.setVisible({ hardware: e.target.checked }));
 $('#showWall').addEventListener('change', (e) => viewer.setVisible({ wall: e.target.checked }));
@@ -56,7 +62,7 @@ for (const b of $$('.tabs button')) b.addEventListener('click', () => {
   $$('.tab').forEach((t) => (t.hidden = t.id !== 'tab-' + b.dataset.tab));
 });
 
-const stamp = () => `${cfg.board}-${cfg.gpuMount === 'vertical' ? 'vgpu' : 'gpu'}`;
+const stamp = () => `${cfg.orient === 'landscape' ? 'lebar' : 'tegak'}-${cfg.board}-${cfg.gpuMount === 'vertical' ? 'vgpu' : 'gpu'}-${cfg.mount}`;
 $('#dlDxf').addEventListener('click', () => download(`wallplate-pc-${stamp()}.dxf`, allDXF(design.parts), 'application/dxf'));
 $('#dlSvg').addEventListener('click', () => download(`wallplate-pc-${stamp()}.svg`, allSVG(design.parts), 'image/svg+xml'));
 $('#dlBom').addEventListener('click', () => download(`wallplate-pc-baut-${stamp()}.csv`, bomCSV(design.bom), 'text/csv'));
@@ -122,20 +128,23 @@ function renderSummary() {
   const byT = {};
   for (const p of design.parts) byT[p.thickness] = (byT[p.thickness] || 0) + area(p) * p.thickness;
   const kg = Object.values(byT).reduce((s, v) => s + v, 0) * 1.19e-6;
-  const rad = RADS[c.cooler];
-  const front = Math.max(rwDepth(c), c.gpuMount === 'direct' ? L.SO_H + L.PCB_T + 3 + c.gpuHeight : L.Z_PCB + c.gpuSlots * 20.32, rad ? 62 : 185, 89);
+  const lo = design.lo;
+  const front = Math.max(rwDepth(c), c.gpuMount === 'direct' ? K.SO_H + K.PCB_T + 3 + c.gpuHeight : K.Z_PCB + c.gpuSlots * 20.32, lo.rad ? 62 : 185, 89);
   $('#summary').innerHTML = `<h2>Ringkasan</h2><dl>
-    <dt>Plat utama</dt><dd>${L.W} × ${L.H} mm</dd>
-    <dt>Tebal total dari dinding</dt><dd>± ${Math.round(c.wallGap + c.tMain + front)} mm</dd>
+    <dt>Plat utama</dt><dd>${lo.W} × ${lo.H} mm</dd>
+    <dt>Tebal total dari dinding</dt><dd>± ${Math.round(lo.wallGap + c.tMain + front)} mm</dd>
     <dt>Berat akrilik</dt><dd>± ${fmt(kg, 1)} kg</dd>
     <dt>Jumlah plat</dt><dd>${design.parts.length} part</dd>
-    <dt>Standoff dipakai</dt><dd>${MB_FORMS[c.board].holes.join(' ')}</dd></dl>`;
+    <dt>Standoff dipakai</dt><dd>${lo.f.holes.join(' ')}</dd>
+    <dt>${c.mount === 'hollow' ? 'Baut M5 ke rangka' : 'Paku reklame'}</dt><dd>${lo.mounts.length}</dd></dl>`;
 }
 
 function rebuild() {
+  const prev = design && design.lo;
   design = build(cfg);
   if (!design.parts.some((p) => p.id === selected)) selected = 'main';
   viewer.setDesign(design);
+  if (prev && (prev.W !== design.lo.W || prev.H !== design.lo.H)) viewer.view(currentView());
   syncControls(); renderParts(); renderBOM(); renderNotes(); renderSummary();
 }
 rebuild();

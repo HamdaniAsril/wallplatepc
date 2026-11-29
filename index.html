@@ -31,11 +31,22 @@
   <main class="app">
     <aside class="config" aria-label="Konfigurasi">
       <section>
+        <h2>Bentuk</h2>
+        <div class="seg" data-key="orient">
+          <button value="portrait">Tegak</button><button value="landscape">Lebar</button>
+        </div>
+        <div class="seg" data-key="mount">
+          <button value="paku">Paku reklame</button><button value="hollow">Rangka hollow</button>
+        </div>
+        <p class="hint" id="mountHint"></p>
+      </section>
+
+      <section>
         <h2>Motherboard</h2>
         <div class="seg" data-key="board">
           <button value="atx">ATX</button><button value="matx">Micro-ATX</button><button value="itx">Mini-ITX</button>
         </div>
-        <p class="hint">Plat punya 12 lubang standoff, jadi muat ketiganya. Pilihan ini menentukan standoff yang dipasang.</p>
+        <p class="hint">Ukuran plat dan posisi GPU, PSU, radiator ikut menyesuaikan ukuran board.</p>
       </section>
 
       <section>

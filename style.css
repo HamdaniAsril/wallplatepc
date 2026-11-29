@@ -112,3 +112,4 @@ svg.drawing .mk.hl circle { fill: var(--accent); } svg.drawing .mk.hl text { fil
   .tip { white-space: normal; text-align: center; width: calc(100% - 32px); }
   .tbl th { top: 0; }
 }
+select:disabled { opacity: 0.45; cursor: not-allowed; }

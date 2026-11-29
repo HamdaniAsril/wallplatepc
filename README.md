@@ -14,18 +14,23 @@ Lalu buka http://localhost:8642. three.js dan font dimuat dari CDN, jadi perlu i
 
 ## Pilihan di web
 
-- **Motherboard**: ATX, Micro-ATX, Mini-ITX. Plat utama selalu punya 12 lubang standoff, jadi satu plat muat ketiganya.
-- **GPU**: vertikal pakai riser (sejajar dinding), atau langsung ke slot (tegak lurus seperti casing tower). Bisa diatur panjang, tinggi, tebal slot, dan posisi slot PCIe.
+- **Bentuk**: tegak (PSU dan storage di bawah) atau lebar (PSU dan storage di kolom kanan, dengan panel PSU sendiri).
+- **Pemasangan ke dinding**: paku reklame langsung ke tembok, atau rangka besi hollow 20 × 40 di belakang plat (plat dibaut ke rangka pakai rivnut M5).
+- **Motherboard**: ATX, Micro-ATX, Mini-ITX. Lubang standoff, posisi GPU, radiator, dan ukuran plat dihitung ulang mengikuti board.
+- **GPU**: vertikal pakai riser (sejajar dinding, langsung di bawah motherboard), atau langsung ke slot (tegak lurus seperti casing tower). Bisa diatur panjang, tinggi, tebal slot, dan posisi slot PCIe.
 - **Pendingin CPU**: AIO 360 / 280 / 240 atau air cooler. Lubang radiator dan ventilasi heksagonal menyesuaikan.
 - **PSU & storage**: panjang PSU, HDD 3.5", 0–2 SSD 2.5".
 - **Akrilik & dinding**: tebal plat, jarak ke dinding, diameter lubang paku reklame, diameter tombol power.
+
+Ukuran plat utama dihitung dari hardware yang dipilih, misalnya ATX + AIO 360: 600 × 787 mm (tegak) atau 858 × 619 mm (lebar). Tepi plat selebar ±42 mm dikosongkan untuk paku reklame atau rangka hollow.
 
 ## Part akrilik
 
 | Part | Fungsi |
 |---|---|
-| Plat Utama (600 × 780) | Menempel ke dinding lewat 8 paku reklame; semua hardware dibaut di sini |
-| Panel Belakang | Tegak lurus plat utama, seperti panel belakang tower: bukaan I/O, jendela GPU, lubang PSU |
+| Plat Utama | Dipasang ke dinding (paku reklame atau rangka hollow); semua hardware dibaut di sini |
+| Panel Belakang | Tegak lurus plat utama, seperti panel belakang tower: bukaan I/O, jendela GPU, dan lubang PSU (versi tegak) |
+| Panel PSU | Versi lebar saja: sisi belakang PSU dibaut di sini, di tepi kanan |
 | Dudukan PSU | Rak kecil di bawah PSU, menahan beratnya |
 | Penahan Bracket GPU + Dudukan Riser | Mode GPU vertikal |
 | Flens Slot PCIe | Mode GPU langsung ke slot |
