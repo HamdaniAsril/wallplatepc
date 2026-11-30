@@ -1,10 +1,11 @@
 // 2D technical drawing of one part (for the detail panel) + its hole table.
 import { normalized } from './export.js';
 import { describe, bounds } from './geom.js';
+import { t } from './i18n.js';
 
 const TAG_LABEL = {
   mb: 'Standoff motherboard', wall: 'Paku reklame', tab: 'Slot tab', tnut: 'Baut T-nut', tslot: 'Slot mur T-nut',
-  grommet: 'Lubang kabel', button: 'Tombol power', rad: 'Radiator', vent: 'Ventilasi', hdd: 'HDD 3.5"', ssd: 'SSD 2.5"',
+  grommet: 'Lubang kabel', button: 'Tombol power', frame: 'Baut rangka', wall: 'Paku reklame', rad: 'Radiator', vent: 'Ventilasi', hdd: 'HDD 3.5"', ssd: 'SSD 2.5"',
   io: 'Bukaan I/O', pcie: 'Jendela PCIe', 'psu-open': 'Bukaan PSU', psu: 'Baut PSU', adj: 'Lubang setel', tap: 'Tap M3',
   tongue: 'Celah lidah PCIe', cable: 'Celah kabel',
 };
@@ -12,16 +13,19 @@ const TAG_LABEL = {
 export function holeRows(part) {
   const n = normalized(part);
   const rows = [];
-  const vents = n.cuts.filter((c) => c.tag === 'vent');
+  const isVent = (t) => t.startsWith('vent');
+  const groups = {};
+  for (const c of n.cuts) if (isVent(c.tag)) (groups[c.tag] = groups[c.tag] || []).push(c);
   for (const c of n.cuts) {
-    if (c.tag === 'vent') continue;
+    if (isVent(c.tag)) continue;
     const d = describe(c);
-    rows.push({ tag: c.tag, label: TAG_LABEL[c.tag] || c.tag, note: c.note || '', x: d.x, y: d.y, size: d.size, unused: /tidak dipakai/.test(c.note || '') });
+    rows.push({ tag: c.tag, label: t(TAG_LABEL[c.tag] || c.tag), note: c.note || '', x: d.x, y: d.y, size: t(d.size), unused: /tidak dipakai/.test(c.note || '') });
   }
   rows.sort((a, b) => (a.tag === b.tag ? a.y - b.y || a.x - b.x : a.tag.localeCompare(b.tag)));
-  if (vents.length) {
+  const VENT = { vent: 'Ventilasi radiator', 'vent-gpu': 'Ventilasi kipas GPU', 'vent-psu': 'Ventilasi kipas PSU' };
+  for (const [tag, vents] of Object.entries(groups)) {
     const b = bounds(vents);
-    rows.push({ tag: 'vent', label: 'Ventilasi', note: `${vents.length} lubang heksagonal 10 mm (lebar kunci), sekat 3 mm`, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, size: `${b.w.toFixed(1)} × ${b.h.toFixed(1)}` });
+    rows.push({ tag: 'vent', label: t(VENT[tag] || 'Ventilasi'), note: t('{n} lubang heksagonal 10 mm (lebar kunci), sekat 3 mm', { n: vents.length }), x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, size: `${b.w.toFixed(1)} × ${b.h.toFixed(1)}` });
   }
   rows.forEach((r, i) => (r.no = i + 1));
   return { rows, w: n.w, h: n.h };

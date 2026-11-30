@@ -5,8 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wallplate PC</title>
   <meta name="description" content="Desain casing PC open-frame untuk dinding dari plat akrilik: model 3D, ukuran lubang standar ATX/mATX/ITX, dan file potong laser DXF/SVG.">
+  <script>
+    // apply the saved theme before first paint; dark unless the visitor picked light
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('wallplate-pc-theme') === 'light' ? 'light' : 'dark';
+    } catch { document.documentElement.dataset.theme = 'dark'; }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
   { "imports": {
@@ -19,24 +25,31 @@
   <header class="top">
     <div class="brand">
       <span class="logo" aria-hidden="true"></span>
-      <div><h1>Wallplate PC</h1><p>Casing PC open-frame untuk dinding, plat akrilik</p></div>
+      <div><h1>Wallplate PC</h1><p data-i18n="Casing PC open-frame untuk dinding, plat akrilik">Casing PC open-frame untuk dinding, plat akrilik</p></div>
     </div>
     <div class="actions">
-      <button id="dlDxf" class="btn primary">Unduh DXF (semua plat)</button>
+      <button id="dlDxf" class="btn primary" data-i18n="Unduh DXF (semua plat)">Unduh DXF (semua plat)</button>
       <button id="dlSvg" class="btn">SVG</button>
-      <button id="dlBom" class="btn">Daftar baut CSV</button>
+      <button id="dlBom" class="btn" data-i18n="Daftar baut CSV">Daftar baut CSV</button>
+      <div class="toggles">
+        <button id="langBtn" class="icon-btn lang-btn" data-i18n-title="Ganti bahasa" title="Ganti bahasa">EN</button>
+        <button id="themeBtn" class="icon-btn" data-i18n-title="Ganti tema terang/gelap" title="Ganti tema terang/gelap" aria-label="Ganti tema terang/gelap">
+          <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <main class="app">
-    <aside class="config" aria-label="Konfigurasi">
+    <aside class="config" data-i18n-aria="Konfigurasi" aria-label="Konfigurasi">
       <section>
-        <h2>Bentuk</h2>
+        <h2 data-i18n="Bentuk">Bentuk</h2>
         <div class="seg" data-key="orient">
-          <button value="portrait">Tegak</button><button value="landscape">Lebar</button>
+          <button value="portrait" data-i18n="Tegak">Tegak</button><button value="landscape" data-i18n="Lebar">Lebar</button>
         </div>
         <div class="seg" data-key="mount">
-          <button value="paku">Paku reklame</button><button value="hollow">Rangka hollow</button>
+          <button value="paku" data-i18n="Paku reklame">Paku reklame</button><button value="hollow" data-i18n="Rangka hollow">Rangka hollow</button>
         </div>
         <p class="hint" id="mountHint"></p>
       </section>
@@ -46,54 +59,55 @@
         <div class="seg" data-key="board">
           <button value="atx">ATX</button><button value="matx">Micro-ATX</button><button value="itx">Mini-ITX</button>
         </div>
-        <p class="hint">Ukuran plat dan posisi GPU, PSU, radiator ikut menyesuaikan ukuran board.</p>
+        <p class="hint" data-i18n="Ukuran plat dan posisi GPU, PSU, radiator ikut menyesuaikan ukuran board.">Ukuran plat dan posisi GPU, PSU, radiator ikut menyesuaikan ukuran board.</p>
       </section>
 
       <section>
         <h2>GPU</h2>
         <div class="seg" data-key="gpuMount">
-          <button value="vertical">Vertikal (riser)</button><button value="direct">Langsung ke slot</button>
+          <button value="vertical" data-i18n="Vertikal (riser)">Vertikal (riser)</button><button value="direct" data-i18n="Langsung ke slot">Langsung ke slot</button>
         </div>
-        <label class="row"><span>Panjang kartu</span><output data-for="gpuLen"></output></label>
+        <label class="row"><span data-i18n="Panjang kartu">Panjang kartu</span><output data-for="gpuLen"></output></label>
         <input type="range" data-key="gpuLen" min="180" max="340" step="5">
-        <label class="row"><span>Tinggi kartu</span><output data-for="gpuHeight"></output></label>
+        <label class="row"><span data-i18n="Tinggi kartu">Tinggi kartu</span><output data-for="gpuHeight"></output></label>
         <input type="range" data-key="gpuHeight" min="100" max="150" step="1">
         <div class="pair">
-          <label>Tebal<select data-key="gpuSlots"><option value="2">2 slot</option><option value="2.5">2.5 slot</option><option value="3">3 slot</option><option value="3.5">3.5 slot</option></select></label>
-          <label>Slot PCIe<select data-key="gpuSlot"></select></label>
+          <label><span data-i18n="Tebal">Tebal</span><select data-key="gpuSlots"><option value="2" data-i18n="2 slot">2 slot</option><option value="2.5" data-i18n="2.5 slot">2.5 slot</option><option value="3" data-i18n="3 slot">3 slot</option><option value="3.5" data-i18n="3.5 slot">3.5 slot</option></select></label>
+          <label><span data-i18n="Slot PCIe">Slot PCIe</span><select data-key="gpuSlot"></select></label>
         </div>
       </section>
 
       <section>
-        <h2>Pendingin CPU</h2>
+        <h2 data-i18n="Pendingin CPU">Pendingin CPU</h2>
         <select data-key="cooler">
           <option value="aio360">AIO 360 mm (3 × 120)</option>
           <option value="aio280">AIO 280 mm (2 × 140)</option>
           <option value="aio240">AIO 240 mm (2 × 120)</option>
-          <option value="air">Air cooler tower</option>
+          <option value="air" data-i18n="Air cooler tower (±158 mm)">Air cooler tower (±158 mm)</option>
+          <option value="airlp" data-i18n="Air cooler low-profile (±70 mm)">Air cooler low-profile (±70 mm)</option>
         </select>
       </section>
 
       <section>
         <h2>PSU &amp; storage</h2>
         <div class="pair">
-          <label>Panjang PSU<select data-key="psuDepth"><option>140</option><option>150</option><option>160</option><option>170</option><option>180</option><option>200</option></select></label>
+          <label><span data-i18n="Panjang PSU">Panjang PSU</span><select data-key="psuDepth"><option>140</option><option>150</option><option>160</option><option>170</option><option>180</option><option>200</option></select></label>
           <label>SSD 2.5"<select data-key="ssd"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
         </div>
         <label class="check"><input type="checkbox" data-key="hdd"> HDD 3.5"</label>
       </section>
 
       <section>
-        <h2>Akrilik &amp; dinding</h2>
+        <h2 data-i18n="Akrilik &amp; dinding">Akrilik &amp; dinding</h2>
         <div class="pair">
-          <label>Plat utama<select data-key="tMain"><option value="5">5 mm</option><option value="6">6 mm</option><option value="8">8 mm</option><option value="10">10 mm</option></select></label>
-          <label>Panel/dudukan<select data-key="tBr"><option value="6">6 mm</option><option value="8">8 mm</option><option value="10">10 mm</option></select></label>
+          <label><span data-i18n="Plat utama">Plat utama</span><select data-key="tMain"><option value="5">5 mm</option><option value="6">6 mm</option><option value="8">8 mm</option><option value="10">10 mm</option></select></label>
+          <label><span data-i18n="Panel/dudukan">Panel/dudukan</span><select data-key="tBr"><option value="6">6 mm</option><option value="8">8 mm</option><option value="10">10 mm</option></select></label>
         </div>
         <div class="pair">
-          <label>Jarak ke dinding<select data-key="wallGap"><option value="25">25 mm</option><option value="35">35 mm</option><option value="50">50 mm</option></select></label>
-          <label>Lubang paku<select data-key="wallHoleD"><option value="8">Ø8</option><option value="10">Ø10</option><option value="12">Ø12</option></select></label>
+          <label><span data-i18n="Jarak ke dinding">Jarak ke dinding</span><select data-key="wallGap"><option value="25">25 mm</option><option value="35">35 mm</option><option value="50">50 mm</option></select></label>
+          <label><span data-i18n="Lubang paku">Lubang paku</span><select data-key="wallHoleD"><option value="8">Ø8</option><option value="10">Ø10</option><option value="12">Ø12</option></select></label>
         </div>
-        <label>Tombol power<select data-key="buttonD"><option value="16">Ø16 mm</option><option value="19">Ø19 mm</option><option value="22">Ø22 mm</option></select></label>
+        <label><span data-i18n="Tombol power">Tombol power</span><select data-key="buttonD"><option value="16">Ø16 mm</option><option value="19">Ø19 mm</option><option value="22">Ø22 mm</option></select></label>
       </section>
 
       <section class="summary" id="summary"></section>
@@ -103,18 +117,18 @@
       <div id="viewport"></div>
       <div class="toolbar">
         <div class="seg small" id="views">
-          <button value="iso">Iso</button><button value="front">Depan</button><button value="side">Samping</button><button value="top">Atas</button>
+          <button value="iso">Iso</button><button value="front" data-i18n="Depan">Depan</button><button value="side" data-i18n="Samping">Samping</button><button value="top" data-i18n="Atas">Atas</button>
         </div>
-        <label class="explode">Urai<input type="range" id="explode" min="0" max="1" step="0.01" value="0"></label>
+        <label class="explode"><span data-i18n="Urai">Urai</span><input type="range" id="explode" min="0" max="1" step="0.01" value="0"></label>
         <label class="check"><input type="checkbox" id="showHw" checked> Hardware</label>
-        <label class="check"><input type="checkbox" id="showWall" checked> Dinding</label>
+        <label class="check"><input type="checkbox" id="showWall" checked> <span data-i18n="Dinding">Dinding</span></label>
       </div>
-      <p class="tip">Klik plat akrilik untuk melihat ukuran dan posisi lubangnya</p>
+      <p class="tip" data-i18n="Klik plat akrilik untuk melihat ukuran dan posisi lubangnya">Klik plat akrilik untuk melihat ukuran dan posisi lubangnya</p>
     </section>
 
-    <aside class="detail" aria-label="Detail">
+    <aside class="detail" data-i18n-aria="Detail" aria-label="Detail">
       <nav class="tabs">
-        <button data-tab="parts" class="on">Plat</button><button data-tab="bom">Baut &amp; part</button><button data-tab="notes">Catatan</button>
+        <button data-tab="parts" class="on" data-i18n="Plat">Plat</button><button data-tab="bom" data-i18n="Baut &amp; part">Baut &amp; part</button><button data-tab="notes" data-i18n="Catatan">Catatan</button>
       </nav>
       <div class="tab" id="tab-parts">
         <ul id="partList" class="parts"></ul>

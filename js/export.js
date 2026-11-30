@@ -1,5 +1,6 @@
 // Laser-cut exports: DXF (R12, mm) and SVG (mm), single part or all parts nested per thickness.
 import { translate, bounds } from './geom.js';
+import { t } from './i18n.js';
 
 const f = (n) => (Math.round(n * 1000) / 1000).toString();
 
@@ -21,7 +22,7 @@ function layout(parts, sheetW = 1220, gap = 12) {
   }
   const placed = [];
   let yBase = 0;
-  for (const [t, list] of [...groups.entries()].sort((a, b) => b[0] - a[0])) {
+  for (const [th, list] of [...groups.entries()].sort((a, b) => b[0] - a[0])) {
     const items = list.map((p) => {
       const n = normalized(p);
       // lay long parts flat to save sheet height
@@ -31,10 +32,10 @@ function layout(parts, sheetW = 1220, gap = 12) {
     let x = 0, y = yBase + 30, rowH = 0;
     for (const it of items) {
       if (x > 0 && x + it.w > sheetW) { x = 0; y += rowH + gap; rowH = 0; }
-      placed.push({ ...it, x, y, t });
+      placed.push({ ...it, x, y, t: th });
       x += it.w + gap; rowH = Math.max(rowH, it.h);
     }
-    placed.push({ label: `AKRILIK ${t} mm`, x: 0, y: yBase + 8, t });
+    placed.push({ label: t('AKRILIK {t} mm', { t: th }), x: 0, y: yBase + 8, t: th });
     yBase = y + rowH + 60;
   }
   return { placed, height: yBase };
@@ -128,7 +129,7 @@ export function allSVG(parts) {
 
 export function bomCSV(bom) {
   const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-  return ['Barang,Kegunaan,Jumlah', ...bom.map((r) => r.map(q).join(','))].join('\n');
+  return [[t('Barang'), t('Kegunaan'), t('Jml')].join(','), ...bom.map((r) => r.map(q).join(','))].join('\n');
 }
 
 export function download(name, text, type = 'text/plain') {

@@ -47,7 +47,7 @@ export const hexPts = (cx, cy, af) => {
 };
 
 // Hex vent pattern clipped (whole cells only) to a rounded rectangle region
-export function hexField(x0, y0, x1, y1, af, web, tag) {
+export function hexField(x0, y0, x1, y1, af, web, tag, keep = () => true) {
   const out = [];
   const pitchX = af + web;
   const pitchY = pitchX * Math.sqrt(3) / 2;
@@ -56,7 +56,7 @@ export function hexField(x0, y0, x1, y1, af, web, tag) {
   for (let y = y0 + rc; y <= y1 - rc + 1e-6; y += pitchY, row++) {
     const off = row % 2 ? pitchX / 2 : 0;
     for (let x = x0 + af / 2 + off; x <= x1 - af / 2 + 1e-6; x += pitchX) {
-      out.push(poly(hexPts(x, y, af), tag));
+      if (keep(x, y)) out.push(poly(hexPts(x, y, af), tag));
     }
   }
   return out;

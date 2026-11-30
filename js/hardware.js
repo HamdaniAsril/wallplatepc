@@ -37,19 +37,98 @@ function cyl(r, h, axis, x, y, z, mat, seg = 32) {
   return m;
 }
 
-// A fan facing +axis: square frame, hub, blades
-function fan(size, thick, center, axis) {
+const geoCache = new Map();
+const cached = (key, make) => { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); };
+
+// One swept blade lying along +x, from the hub radius to the tip, swept backwards toward the tip
+function bladeGeometry(rIn, rOut) {
+  return cached(`blade-${rIn.toFixed(1)}-${rOut.toFixed(1)}`, () => {
+    const n = 10, lead = [], trail = [];
+    for (let i = 0; i <= n; i++) {
+      const k = i / n, r = rIn + (rOut - rIn) * k;
+      const mid = 0.55 * k * k;                       // sweep angle grows toward the tip
+      const half = (0.30 + 0.16 * Math.sin(Math.PI * Math.min(1, k * 1.15))) * (rOut / r) * 0.42;
+      lead.push(new THREE.Vector2(r * Math.cos(mid + half), r * Math.sin(mid + half)));
+      trail.push(new THREE.Vector2(r * Math.cos(mid - half * 0.85), r * Math.sin(mid - half * 0.85)));
+    }
+    const shape = new THREE.Shape([...lead, ...trail.reverse()]);
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: false, curveSegments: 4 });
+    g.translate(0, 0, -0.45);
+    return g;
+  });
+}
+
+function rotor(rHub, rTip, nBlades, zMid, depth) {
   const g = new THREE.Group();
-  const s = size, t = thick;
-  g.add(box(-s / 2, s / 2, -s / 2, s / 2, 0, t, M.fan));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(s * 0.46, 1.6, 8, 48), M.accent);
-  ring.position.z = t + 0.4; g.add(ring);
-  const hub = cyl(s * 0.16, 2, 'z', 0, 0, t + 1, M.blade); g.add(hub);
-  for (let i = 0; i < 7; i++) {
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(s * 0.3, s * 0.12), M.blade);
-    const a = (i / 7) * Math.PI * 2;
-    b.position.set(Math.cos(a) * s * 0.29, Math.sin(a) * s * 0.29, t + 0.6);
-    b.rotation.z = a; b.rotation.x = 0.35; g.add(b);
+  const geo = bladeGeometry(rHub * 0.92, rTip);
+  // blade pitch, limited so the tilted blade stays inside `depth`
+  const chord = 0.42 * rTip, room = Math.max(0.2, depth - 1.2);
+  const pitch = Math.min(0.5, Math.asin(Math.min(1, room / chord)));
+  for (let i = 0; i < nBlades; i++) {
+    const pivot = new THREE.Group();
+    const b = new THREE.Mesh(geo, M.blade);
+    b.rotation.x = pitch;
+    pivot.add(b); pivot.rotation.z = (i / nBlades) * Math.PI * 2; pivot.position.z = zMid;
+    g.add(pivot);
+  }
+  const hub = new THREE.Mesh(cached(`hub-${rHub.toFixed(1)}-${depth.toFixed(1)}`, () => new THREE.CylinderGeometry(rHub, rHub, depth, 40)), M.fan);
+  hub.rotation.x = Math.PI / 2; hub.position.z = zMid; g.add(hub);
+  const cap = new THREE.Mesh(cached(`cap-${rHub.toFixed(1)}`, () => new THREE.CircleGeometry(rHub * 0.82, 40)), M.label);
+  cap.position.z = zMid + depth / 2 + 0.05; g.add(cap);
+  const capRing = new THREE.Mesh(cached(`capring-${rHub.toFixed(1)}`, () => new THREE.RingGeometry(rHub * 0.82, rHub, 40)), M.accent);
+  capRing.position.z = zMid + depth / 2 + 0.06; g.add(capRing);
+  return g;
+}
+
+// Square case fan frame: rounded square with a round throat and 4 screw holes
+function fanFrameGeometry(s, t) {
+  return cached(`frame-${s}-${t}`, () => {
+    const h = s / 2, r = s * 0.06;
+    const shape = new THREE.Shape();
+    shape.moveTo(-h + r, -h); shape.lineTo(h - r, -h); shape.quadraticCurveTo(h, -h, h, -h + r);
+    shape.lineTo(h, h - r); shape.quadraticCurveTo(h, h, h - r, h); shape.lineTo(-h + r, h);
+    shape.quadraticCurveTo(-h, h, -h, h - r); shape.lineTo(-h, -h + r); shape.quadraticCurveTo(-h, -h, -h + r, -h);
+    const throat = new THREE.Path(); throat.absarc(0, 0, s * 0.475, 0, Math.PI * 2, true); shape.holes.push(throat);
+    const hp = (S.FAN[s] ? S.FAN[s].hole : s * 0.875) / 2;
+    for (const [x, y] of [[hp, hp], [-hp, hp], [-hp, -hp], [hp, -hp]]) {
+      const p = new THREE.Path(); p.absarc(x, y, 2.2, 0, Math.PI * 2, true); shape.holes.push(p);
+    }
+    return new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 40 });
+  });
+}
+
+// A fan facing +axis. style: 'case' (square frame), 'gpu' (open rotor in a shroud ring), 'psu' (behind a wire grille)
+function fan(size, thick, center, axis, style = 'case') {
+  const g = new THREE.Group();
+  const s = size, t = Math.max(thick, 2);
+  if (style === 'case') {
+    const frame = new THREE.Mesh(fanFrameGeometry(s, t), M.fan); frame.castShadow = true; g.add(frame);
+    // three struts holding the motor at the back
+    for (let i = 0; i < 3; i++) {
+      const st = box(0, s * 0.47, -1.4, 1.4, 0, 2.5, M.fan);
+      const p = new THREE.Group(); p.add(st); p.rotation.z = Math.PI / 6 + (i * 2 * Math.PI) / 3; g.add(p);
+    }
+    const glow = new THREE.Mesh(cached(`glow-${s}`, () => new THREE.TorusGeometry(s * 0.473, 0.9, 8, 72)), M.accent);
+    glow.position.z = t - 0.6; g.add(glow);
+    g.add(rotor(s * 0.19, s * 0.455, 9, t * 0.55, t * 0.8));
+  } else if (style === 'gpu') {
+    const ring = new THREE.Mesh(cached(`shroud-${s}`, () => new THREE.TorusGeometry(s * 0.5 + 0.4, 1.0, 8, 72)), M.gun);
+    ring.position.z = t - 1.2; g.add(ring);
+    const glow = new THREE.Mesh(cached(`gglow-${s}`, () => new THREE.RingGeometry(s * 0.5 + 1.6, s * 0.5 + 3, 72)), M.accent);
+    glow.position.z = t + 0.55; g.add(glow);
+    g.add(rotor(s * 0.17, s * 0.47, 11, t * 0.45, t * 0.8));
+  } else {
+    const disk = new THREE.Mesh(cached(`psudisk-${s}`, () => new THREE.CircleGeometry(s * 0.49, 48)), M.black);
+    disk.position.z = 0.1; g.add(disk);
+    g.add(rotor(s * 0.2, s * 0.46, 7, 2.6, 4));
+    for (const k of [0.16, 0.26, 0.36, 0.46]) {
+      const w = new THREE.Mesh(cached(`wire-${s}-${k}`, () => new THREE.TorusGeometry(s * k, 0.55, 6, 64)), M.gun);
+      w.position.z = 5.4; g.add(w);
+    }
+    for (const a of [0, Math.PI / 2]) {
+      const bar = box(-s * 0.48, s * 0.48, -0.6, 0.6, 5.0, 5.8, M.gun);
+      const p = new THREE.Group(); p.add(bar); p.rotation.z = a + Math.PI / 4; g.add(p);
+    }
   }
   // orient: local +z -> axis
   const dir = { '+z': [0, 0, 0], '-z': [Math.PI, 0, 0], '+x': [0, Math.PI / 2, 0], '-x': [0, -Math.PI / 2, 0], '-y': [Math.PI / 2, 0, 0], '+y': [-Math.PI / 2, 0, 0] }[axis];
@@ -102,10 +181,20 @@ function cooler(c, lo) {
   const g = new THREE.Group(); g.name = 'cooler';
   const [cx, cy] = mbXY(lo, 5.0, 3.1), zb = ZBT + 6;
   const rad = lo.rad && lo.rad.def;
+  if (!rad && c.cooler === 'airlp') {
+    // low-profile top-down cooler: fins + 92 mm fan blowing at the board
+    const h = S.AIR_COOLERS.airlp.h;
+    g.add(box(cx - 47, cx + 47, cy - 47, cy + 47, zb, zb + h - 26, M.metal));
+    for (const dy of [-18, 0, 18]) g.add(cyl(3, 94, 'x', cx, cy + dy, zb + 10, M.brass, 10));
+    g.add(fan(92, 25, [cx, cy, zb + h - 26], '+z'));
+    return g;
+  }
   if (!rad) {
-    g.add(box(cx - 25, cx + 25, cy - 62, cy + 62, zb + 4, zb + 158, M.metal));
-    g.add(cyl(4, 150, 'z', cx - 10, cy, zb + 80, M.brass, 12));
-    g.add(fan(120, 25, [cx + 27, cy, zb + 90], '+x'));
+    // tower cooler, fan blowing toward the rear (I/O) side
+    const h = S.AIR_COOLERS.air.h;
+    g.add(box(cx - 25, cx + 25, cy - 62, cy + 62, zb + 4, zb + h, M.metal));
+    for (const dy of [-30, -10, 10, 30]) g.add(cyl(3, h - 8, 'z', cx - 8, cy + dy, zb + h / 2, M.brass, 10));
+    g.add(fan(120, 25, [cx + 25, cy, zb + h / 2 + 8], '+x'));
     return g;
   }
   g.add(cyl(30, 22, 'z', cx, cy, zb + 11, M.dark, 40));
@@ -133,19 +222,45 @@ function cooler(c, lo) {
   return g;
 }
 
+// Flat plate w x h (origin bottom-left) with round cutouts [cx, cy, r], extruded along +z
+function plateWithHoles(w, h, t, holes) {
+  const shape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(w, 0), new THREE.Vector2(w, h), new THREE.Vector2(0, h)]);
+  for (const [x, y, r] of holes) { const q = new THREE.Path(); q.absarc(x, y, r, 0, Math.PI * 2, true); shape.holes.push(q); }
+  return new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 48 });
+}
+
+// Graphics card in local coords: x along the length from the bracket, y up from the gold fingers,
+// z out of the component side. The shroud has round cutouts and the fans sit inside them.
+function gpuBody(Lc, Hc, thick, nFans) {
+  const g = new THREE.Group();
+  g.add(box(1, Lc, 0, Hc, -0.8, 0.8, M.pcb));
+  g.add(box(2, Lc, 2, Hc, -3.8, -0.8, M.gun));
+  // fans spread over the shroud; diameter shrinks when they would not fit side by side (>= 8 mm between cutouts)
+  const step = (Lc - 20) / nFans;
+  const fd = Math.max(40, Math.min(98, Hc - 22, step - 12));
+  const centers = Array.from({ length: nFans }, (_, i) => [14 + step * (i + 0.5), Hc / 2 + 2]);
+  const sw = Lc - 4, sh = Hc - 6, face = 8;
+  // heatsink fins behind the fans
+  g.add(box(6, Lc - 2, 6, Hc - 4, 0.8, thick - face, M.gun));
+  for (let x = 10; x < Lc - 4; x += 4) g.add(box(x, x + 1.2, 6, Hc - 4, thick - face, thick - face + 0.01, M.metal));
+  // shroud face with fan cutouts + side walls
+  const front = new THREE.Mesh(plateWithHoles(sw, sh, face, centers.map(([x, y]) => [x - 4, y - 4, fd / 2 + 1.5])), M.dark);
+  front.position.set(4, 4, thick - face); front.castShadow = true; g.add(front);
+  g.add(box(4, Lc, 4, 6, 0.8, thick - face, M.dark), box(4, Lc, Hc - 4, Hc - 2, 0.8, thick - face, M.dark));
+  for (const [x, y] of centers) g.add(fan(fd, 7, [x, y, thick - 7.5], '+z', 'gpu'));
+  g.add(box(6, Lc - 6, Hc - 1, Hc + 0.5, 4, thick - 4, M.accent));
+  return g;
+}
+
 function gpu(c, lo) {
   const g = new THREE.Group(); g.name = 'gpu';
   const P = PANEL_IN, Lc = c.gpuLen, Hc = c.gpuHeight;
   const thick = c.gpuSlots * S.SLOT_PITCH - 4;
   const nFans = Lc >= 285 ? 3 : 2;
   if (c.gpuMount === 'vertical') {
-    const v = vgpuZ(c), zp = K.Z_PCB, yRP = lo.gpu.yRP, yf = yRP + 3, yTab = lo.gpu.yTab;
-    g.add(box(P + 1, P + Lc, yf, yf + Hc, zp - 0.8, zp + 0.8, M.pcb));
-    g.add(box(P + 2, P + Lc, yf + 2, yf + Hc, zp - 3.8, zp - 0.8, M.gun));
-    g.add(box(P + 4, P + Lc, yf + 4, yf + Hc - 2, zp + 0.8, zp + thick, M.dark));
-    const fd = Math.min(Hc - 18, 98), step = (Lc - 20) / nFans;
-    for (let i = 0; i < nFans; i++) g.add(fan(fd, 3, [P + 14 + step * (i + 0.5), yf + Hc / 2 + 2, zp + thick - 2], '+z'));
-    g.add(box(P + 6, P + Lc - 6, yf + Hc - 1, yf + Hc + 0.5, zp + 4, zp + thick - 4, M.accent));
+    const v = vgpuZ(c), zp = v.zPcb, yRP = lo.gpu.yRP, yf = yRP + 3, yTab = lo.gpu.yTab;
+    const body = gpuBody(Lc, Hc, thick, nFans);
+    body.position.set(P, yf, zp); g.add(body);
     // bracket + tab
     g.add(box(P, P + 0.9, yRP - 15, yTab + 0.9, v.br0, v.br1, M.metal));
     g.add(box(P, P + 11.4, yTab, yTab + 0.9, v.br0, v.br1, M.metal));
@@ -165,12 +280,9 @@ function gpu(c, lo) {
   } else {
     const yp = pcbY(lo, c.gpuSlot), z0 = ZBT + 3, zt = zTab();
     const nS = Math.ceil(c.gpuSlots);
-    g.add(box(P + 1, P + Lc, yp - 0.8, yp + 0.8, z0, z0 + Hc, M.pcb));
-    g.add(box(P + 2, P + Lc, yp + 0.8, yp + 3.8, z0 + 2, z0 + Hc, M.gun));
-    g.add(box(P + 4, P + Lc, yp - thick, yp - 0.8, z0 + 4, z0 + Hc - 2, M.dark));
-    const fd = Math.min(Hc - 18, 98), step = (Lc - 20) / nFans;
-    for (let i = 0; i < nFans; i++) g.add(fan(fd, 3, [P + 14 + step * (i + 0.5), yp - thick + 2, z0 + Hc / 2 + 2], '-y'));
-    g.add(box(P + 6, P + Lc - 6, yp - thick + 4, yp - 4, z0 + Hc - 1, z0 + Hc + 0.5, M.accent));
+    // same card body, turned so the fans face down (local z -> -Y, local y -> +Z)
+    const body = gpuBody(Lc, Hc, thick, nFans);
+    body.position.set(P, yp, z0); body.rotation.x = Math.PI / 2; g.add(body);
     const by1 = yp + 2.1, by0 = by1 - nS * S.SLOT_PITCH + 1.9;
     g.add(box(P, P + 0.9, by0, by1, ZBT - 15, zt + 0.9, M.metal));
     g.add(box(P, P + 11.4, by0, by1, zt, zt + 0.9, M.metal));
@@ -182,8 +294,12 @@ function psu(c, lo) {
   const g = new THREE.Group(); g.name = 'psu';
   const p = lo.psu, z0 = p.z0, z1 = z0 + S.PSU.h, D = p.x1 - p.x0;
   const rearX = p.side === 'left' ? p.x0 : p.x1, frontX = p.side === 'left' ? p.x1 : p.x0, s = p.side === 'left' ? 1 : -1;
-  g.add(box(p.x0, p.x1, p.y0, p.y1, z0, z1, M.black));
-  g.add(fan(120, 1.5, [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, z1], '+z'));
+  // housing with a round cutout in the top cover; the fan sits inside it, grille flush with the surface
+  const cx = (p.x0 + p.x1) / 2, cy = (p.y0 + p.y1) / 2;
+  g.add(box(p.x0, p.x1, p.y0, p.y1, z0, z1 - 8, M.black));
+  const cover = new THREE.Mesh(plateWithHoles(p.x1 - p.x0, p.y1 - p.y0, 8, [[(p.x1 - p.x0) / 2, (p.y1 - p.y0) / 2, 60]]), M.black);
+  cover.position.set(p.x0, p.y0, z1 - 8); cover.castShadow = true; g.add(cover);
+  g.add(fan(120, 1.5, [cx, cy, z1 - 7.9], '+z', 'psu'));
   g.add(box(rearX - 0.5 * s, rearX + 0.2 * s, p.y0 + 20, p.y0 + 52, z0 + 20, z0 + 44, M.dark));
   g.add(box(frontX - 0.2 * s, frontX + 0.5 * s, p.y0 + 15, p.y1 - 15, z0 + 15, z1 - 15, M.gun));
   for (const [x, y] of [[p.x0 + 15, p.y0 + 15], [p.x1 - 15, p.y0 + 15], [p.x0 + 15, p.y1 - 15], [p.x1 - 15, p.y1 - 15]])
@@ -193,14 +309,15 @@ function psu(c, lo) {
 
 function drives(c, lo) {
   const g = new THREE.Group(); g.name = 'drives';
-  const d = lo.drives, h = d.orient === 'h';
+  const d = lo.drives;
   if (d.hdd) {
-    const r = d.hdd;
+    const r = d.hdd, h = (r.orient || d.orient) === 'h';
     g.add(box(r.x0, r.x1, r.y0, r.y1, 1, 1 + S.HDD35.h, M.metal));
     g.add(h ? box(r.x0 + 20, r.x0 + 110, r.y0 + 10, r.y1 - 10, 1 + S.HDD35.h, 1.6 + S.HDD35.h, M.label)
       : box(r.x0 + 10, r.x1 - 10, r.y0 + 20, r.y0 + 110, 1 + S.HDD35.h, 1.6 + S.HDD35.h, M.label));
   }
   for (const r of d.ssd) {
+    const h = (r.orient || d.orient) === 'h';
     g.add(box(r.x0, r.x1, r.y0, r.y1, 1, 1 + S.SSD25.h, M.dark));
     g.add(h ? box(r.x0 + 15, r.x1 - 25, r.y0 + 8, r.y1 - 8, 1 + S.SSD25.h, 1.5 + S.SSD25.h, M.accent)
       : box(r.x0 + 8, r.x1 - 8, r.y0 + 15, r.y1 - 25, 1 + S.SSD25.h, 1.5 + S.SSD25.h, M.accent));

@@ -64,7 +64,10 @@ export const RADS = {
   aio280: { fan: 140, count: 2, len: 315, w: 140, t: 27, label: 'AIO 280 mm' },
   aio240: { fan: 120, count: 2, len: 277, w: 120, t: 27, label: 'AIO 240 mm' },
   air:    null,
+  airlp:  null,
 };
+// Air coolers: height above the CPU (tower ~155-165 mm, low-profile ~45-70 mm)
+export const AIR_COOLERS = { air: { h: 158, label: 'Air cooler tower' }, airlp: { h: 70, label: 'Air cooler low-profile' } };
 
 export const M3_CLEAR = 3.4;
 export const M3_TAP = 2.5;

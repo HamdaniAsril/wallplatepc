@@ -75,6 +75,12 @@ export class Viewer {
     this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
+  // Scene background follows the UI theme; renders right away so a view-transition snapshot is up to date
+  setTheme(theme) {
+    this.scene.background.set(theme === 'light' ? 0xe4e9ee : 0x15181c);
+    this.renderer.render(this.scene, this.camera);
+  }
+
   setDesign(design) {
     this.design = design;
     for (const c of [...this.root.children]) {
