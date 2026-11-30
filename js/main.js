@@ -20,50 +20,7 @@ const NUM = new Set(['gpuLen', 'gpuHeight', 'gpuSlots', 'gpuSlot', 'psuDepth', '
 function setKey(k, v) {
   cfg[k] = NUM.has(k) ? Number(v) : v;
   try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch { /* ignore */ }
-  
-// ---------- language ----------
-function applyStatic() {
-  for (const el of $$('[data-i18n]')) el.textContent = t(el.dataset.i18n);
-  for (const el of $$('[data-i18n-title]')) { el.title = t(el.dataset.i18nTitle); el.setAttribute('aria-label', el.title); }
-  for (const el of $$('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
-  $('#langBtn').textContent = lang === 'id' ? 'EN' : 'ID';
-}
-$('#langBtn').addEventListener('click', () => {
-  setLang(lang === 'id' ? 'en' : 'id');
-  applyStatic();
   rebuild();
-});
-setLang(lang);
-applyStatic();
-
-// ---------- theme ----------
-const THEME = 'wallplate-pc-theme';
-const root = document.documentElement;
-viewer.setTheme(root.dataset.theme);
-$('#themeBtn').addEventListener('click', (e) => {
-  const next = root.dataset.theme === 'light' ? 'dark' : 'light';
-  const apply = () => {
-    root.dataset.theme = next;
-    viewer.setTheme(next);
-    try { localStorage.setItem(THEME, next); } catch { /* ignore */ }
-  };
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (document.startViewTransition && !reduce) {
-    // circular reveal growing out of the toggle button
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = r.left + r.width / 2, y = r.top + r.height / 2;
-    root.style.setProperty('--tx', `${x}px`);
-    root.style.setProperty('--ty', `${y}px`);
-    root.style.setProperty('--tr', `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
-    document.startViewTransition(apply);
-  } else {
-    root.classList.add('theme-fade');
-    apply();
-    setTimeout(() => root.classList.remove('theme-fade'), 450);
-  }
-});
-
-rebuild();
 }
 for (const seg of $$('.config .seg')) {
   seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setKey(seg.dataset.key, b.value); });

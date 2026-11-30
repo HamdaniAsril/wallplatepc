@@ -4,7 +4,7 @@ const KEY = 'wallplate-pc-lang';
 
 export let lang = (() => {
   try { const s = localStorage.getItem(KEY); if (s === 'id' || s === 'en') return s; } catch { /* storage unavailable */ }
-  return 'id';   // Indonesian by default; the toggle remembers the choice
+  return 'en';   // English by default; the toggle remembers the choice
 })();
 
 export function setLang(l) {
